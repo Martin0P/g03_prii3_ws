@@ -1,0 +1,52 @@
+<?xml version='1.0'?>
+<sdf version='1.6'>
+  <model name='aruco_20'>
+    <static>false</static>
+    <link name='aruco_link'>
+      <collision name='collision'>
+        <geometry>
+          <box>
+            <size>0.125 0.125 0.001</size>
+          </box>
+        </geometry>
+      </collision>
+      <visual name='aruco_visual'>
+        <geometry>
+          <box>
+            <size>0.125 0.125 0.001</size>
+          </box>
+        </geometry>
+        <material>
+          <script>
+            <uri>model://aruco_20/materials/scripts/</uri>
+            <uri>model://aruco_20/materials/textures/</uri>
+            <name>aruco_20/aruco_20_material</name>
+          </script>
+        </material>
+      </visual>
+      <!-- Margen blanco de 2,5 cm alrededor del marcador (igual que la placa
+           superior del robot); sin zona de silencio la cámara no lo decodifica. -->
+      <visual name='aruco_border_visual'>
+        <pose>0 0 -0.0003 0 0 0</pose>
+        <geometry>
+          <box>
+            <size>0.175 0.175 0.001</size>
+          </box>
+        </geometry>
+        <material>
+          <ambient>1 1 1 1</ambient>
+          <diffuse>1 1 1 1</diffuse>
+        </material>
+      </visual>
+      <inertial>
+        <mass>0.01</mass>
+        <inertia>
+          <ixx>0.00001</ixx>
+          <iyy>0.00001</iyy>
+          <izz>0.00001</izz>
+        </inertia>
+      </inertial>
+      <pose>0 0 0 0 0 1.5708</pose>
+    </link>
+  </model>
+</sdf>

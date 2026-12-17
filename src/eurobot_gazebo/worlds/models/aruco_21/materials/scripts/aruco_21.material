@@ -1,0 +1,13 @@
+material aruco_21/aruco_21_material
+{
+  technique
+  {
+    pass
+    {
+      texture_unit
+      {
+        texture aruco_21.png
+      }
+    }
+  }
+}
