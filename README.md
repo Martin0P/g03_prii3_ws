@@ -251,3 +251,201 @@ reorientar solo la cámara de Gazebo, visión también completó tres veces cent
 7,9 cm y 9,2 cm. Tres capturas rosbag2 confirmaron el último mando visual como
 `linear.x=0.0`, `angular.z=0.0`. Los modos reales se iniciaron desarmados; la
 navegación real por odometría requiere Nav2 y TF válidos.
+
+## 5. Sprint 4 — Navegación autónoma con ArUco en Eurobot
+
+En este sprint se implementa un sistema de navegación autónoma para el **Robot 3 (ArUco 59)**, utilizando ROS 2 Humble, Gazebo, Nav2 y visión artificial mediante marcadores ArUco.
+
+El objetivo es realizar el siguiente recorrido:
+
+**Centro inicial → ArUco 20 → ArUco 21 → ArUco 22 → ArUco 23 → Centro inicial.**
+
+Se han desarrollado tres funcionalidades principales:
+
+- **Detección ArUco:** identificación y publicación de las coordenadas de los marcadores mediante una cámara cenital.
+- **Navegación por odometría:** desplazamiento autónomo utilizando Nav2, un mapa y la posición estimada del robot.
+- **Navegación por visión:** desplazamiento utilizando las posiciones de los marcadores detectados por la cámara cenital.
+
+Las tres funcionalidades se integran en el paquete `eurobot_gazebo` y se ejecutan mediante un único archivo launch: `sprint4.launch.py`.
+
+### 5.1. Requisitos
+
+- Ubuntu 22.04 y ROS 2 Humble.
+- Python 3 y OpenCV con soporte ArUco (`cv2.aruco`).
+- Gazebo Classic y `gazebo_ros`.
+- Navigation2 (Nav2).
+- `cv_bridge` y dependencias declaradas en `package.xml`.
+- Cámara cenital USB y driver del robot para las pruebas físicas.
+
+Se utiliza el diccionario **DICT_4X4_100** de OpenCV.
+
+### 5.2. Compilación
+
+Desde la raíz del workspace:
+
+```bash
+source /opt/ros/humble/setup.bash
+cd ~/g03_prii3_ws
+
+colcon build --packages-select eurobot_gazebo
+
+source install/setup.bash
+```
+
+### 5.3. Navegación en simulación
+
+El Sprint 4 permite ejecutar dos modalidades de navegación en Gazebo.
+
+**Navegación mediante odometría:**
+
+```bash
+ros2 launch eurobot_gazebo sprint4.launch.py entorno:=sim modo:=odometria arm:=true gui:=false
+```
+
+**Navegación mediante visión:**
+
+```bash
+ros2 launch eurobot_gazebo sprint4.launch.py entorno:=sim modo:=vision arm:=true gui:=false
+```
+
+El parámetro `gui:=false` permite ejecutar la simulación sin interfaz gráfica. Puede omitirse para utilizar el valor predeterminado del launch.
+
+**Importante:** ejecutar una sola modalidad de navegación cada vez para evitar conflictos entre controladores.
+
+### 5.4. Navegación con el robot real
+
+Antes de ejecutar las pruebas físicas, deben estar funcionando el driver del robot, la cámara cenital y la comunicación ROS 2.
+
+Inicialmente se recomienda ejecutar los controladores sin movimiento mediante `arm:=false`.
+
+**Navegación por visión:**
+
+```bash
+ros2 launch eurobot_gazebo sprint4.launch.py entorno:=real modo:=vision camera_topic:=/overhead_camera/image_raw arm:=false
+```
+
+**Navegación por odometría:**
+
+```bash
+ros2 launch eurobot_gazebo sprint4.launch.py entorno:=real modo:=odometria arm:=false
+```
+
+Una vez comprobados los sensores, las comunicaciones, la odometría y las condiciones de seguridad, se puede activar el movimiento mediante `arm:=true`.
+
+Para la navegación por odometría real es necesario disponer de transformaciones TF válidas, incluyendo `map → odom → base_link`.
+
+El parámetro `arm:=false` se utiliza por seguridad para evitar movimientos durante las comprobaciones iniciales.
+
+### 5.5. Detección de marcadores ArUco
+
+La cámara cenital identifica los cuatro marcadores del tablero y el marcador correspondiente al robot:
+
+| ID ArUco | Función |
+|---|---|
+| 20 | Objetivo 1 |
+| 21 | Objetivo 2 |
+| 22 | Objetivo 3 |
+| 23 | Objetivo 4 |
+| 59 | Identificación del Robot 3 |
+
+El detector publica las coordenadas y los identificadores mediante tópicos ROS 2.
+
+Para comprobar las detecciones:
+
+```bash
+ros2 topic echo /overhead_camera/aruco_20
+ros2 topic echo /overhead_camera/aruco_21
+ros2 topic echo /overhead_camera/aruco_22
+ros2 topic echo /overhead_camera/aruco_23
+ros2 topic echo /overhead_camera/aruco_59
+```
+
+También se puede consultar la información conjunta:
+
+```bash
+ros2 topic echo /overhead_camera/visual_detections
+```
+
+Para comprobar la frecuencia de publicación de la cámara:
+
+```bash
+ros2 topic hz /overhead_camera/image_raw
+```
+
+Los marcadores se detectan en tiempo real y sus coordenadas se actualizan cuando cambian de posición. Cuando un marcador deja de detectarse, deja de aparecer en las detecciones vigentes.
+
+### 5.6. Control y seguridad
+
+Los controladores publican comandos de velocidad mediante el tópico:
+
+```text
+/robot3/cmd_vel
+```
+
+Se utiliza el mensaje `geometry_msgs/msg/Twist` para controlar la velocidad lineal y angular.
+
+El sistema incorpora:
+
+- Limitación de velocidades.
+- Control de orientación hacia cada objetivo.
+- Cambio automático entre marcadores.
+- Regreso al centro inicial.
+- Parada automática al finalizar el recorrido.
+- Watchdog para detener el robot si pierde la detección visual.
+- Parámetro `arm` para controlar la activación del movimiento.
+
+Para detener la ejecución se utiliza `Ctrl+C`.
+
+Durante las pruebas físicas debe mantenerse disponible el paro de emergencia y evitar ejecutar varios controladores sobre el mismo robot.
+
+### 5.7. Resultados obtenidos
+
+Se realizaron pruebas de navegación en simulación mediante Gazebo.
+
+**Navegación por odometría:**
+
+- Tres recorridos completos.
+- Visita ordenada a los cuatro marcadores.
+- Regreso al centro inicial.
+- Parada final confirmada.
+
+**Navegación por visión:**
+
+- Tres recorridos completos.
+- Detección de los cinco marcadores ArUco.
+- Navegación autónoma hasta los cuatro objetivos.
+- Regreso al centro inicial.
+- Parada final confirmada mediante rosbag2.
+
+Los errores finales de posicionamiento visual fueron:
+
+| Prueba | Error final |
+|---|---:|
+| 1 | 9,6 cm |
+| 2 | 7,9 cm |
+| 3 | 9,2 cm |
+| **Media** | **8,9 cm** |
+
+En las tres pruebas se comprobó que la velocidad final publicada era:
+
+```text
+linear.x = 0.0
+angular.z = 0.0
+```
+
+Además, se ejecutaron **22 pruebas automáticas del paquete `eurobot_gazebo`, todas superadas**.
+
+**Estado de validación:** las pruebas de navegación en simulación están completadas. La navegación con el robot físico requiere la validación de la cámara, la odometría, las transformaciones TF y los recorridos completos.
+
+### 5.8. Pruebas automáticas
+
+Para ejecutar los tests del paquete:
+
+```bash
+cd ~/g03_prii3_ws
+source /opt/ros/humble/setup.bash
+
+colcon test --packages-select eurobot_gazebo --python-testing pytest --pytest-args -q
+
+colcon test-result --test-result-base build/eurobot_gazebo --verbose
+```
